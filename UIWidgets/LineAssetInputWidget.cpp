@@ -232,17 +232,64 @@ int LineAssetInputWidget::loadAssetVisualization(void)
 
 
 #ifdef OpenSRA
+// Serialize this below-ground CSV-pipeline widget into the "Infrastructure" block of
+// SetupConfig.json. Kept in sync with inputFromJSON() and with the fields the loader requires
+// (PipelineNetworkWidget::inputFromJSON): emit DataType + SiteDataFile + a complete, flattened
+// six-key SiteLocationParams, so the config both round-trips in the GUI and runs in the backend.
 bool LineAssetInputWidget::outputToJSON(QJsonObject &rvObject)
 {
+    // Resolve the absolute path of the CSV currently loaded into this widget.
+    QFileInfo csvInfo(this->getPathToComponentFile());
+    // Write SiteDataFile only when that CSV exists; the backend hard-KeyErrors without it (Preprocess.py:217).
+    if(csvInfo.exists()) rvObject.insert("SiteDataFile", csvInfo.absoluteFilePath());
+
+    // The GUI loader (PipelineNetworkWidget.cpp:406) hard-requires DataType; without it the exported
+    // config cannot be reloaded ("does not contain the required field 'DataType'"). The sibling
+    // exporters emit it too (GISAssetInputWidget.cpp:180 "Shapefile", PointAssetInputWidget.cpp:301
+    // "CSV"). This line was dropped in f10f570 "tighten to strict minimum", which regressed the
+    // below-ground CSV round-trip; restored here. A below-ground CSV pipeline is always DataType "CSV".
+    rvObject.insert("DataType", "CSV");
 
     locationWidget->outputToJSON(rvObject);
 
+    // Read back the begin/end mapping the group just wrote so we can repair and complete it.
+    auto siteLoc = rvObject.value("SiteLocationParams").toObject();
+    // JsonGroupBoxWidget double-wraps each leaf combo as { "LatBegin": "LAT_BEGIN" } because the
+    // wrapper JsonWidget and the JsonComboBox share the key (JsonGroupBoxWidget.cpp:89). Flatten
+    // each entry to the bare column string, else the backend indexes the CSV with a dict and
+    // TypeErrors (geodata.py _convert_to_gdf). Mid keys added below are already flat.
+    for(auto&& key : siteLoc.keys())
+        if(siteLoc.value(key).isObject())
+            siteLoc[key] = siteLoc.value(key).toObject().value(key);
+    // The GUI exposes no Mid combo, but the backend reads all six keys unguarded
+    // (Preprocess.py:1259); add the conventional LAT_MID/LON_MID when the CSV has them.
+    auto headers = this->getTableHorizontalHeadings();
+    if(headers.contains("LAT_MID")) siteLoc.insert("LatMid", "LAT_MID");
+    if(headers.contains("LON_MID")) siteLoc.insert("LonMid", "LON_MID");
+    // Store the flattened, completed six-key mapping back into the Infrastructure block.
+    rvObject["SiteLocationParams"] = siteLoc;
     return true;
 }
 
 
+// Restore this widget from a saved "Infrastructure" block (the inverse of outputToJSON()).
+// Loads the referenced CSV first so the coordinate-column combo boxes are populated before the
+// saved LatBegin/LonBegin/LatEnd/LonEnd selections are applied to them.
 bool LineAssetInputWidget::inputFromJSON(QJsonObject &rvObject)
 {
+    // The saved Infrastructure block carries the path to the pipeline CSV.
+    auto fileName = rvObject.value("SiteDataFile").toString();
+    // When a path is present, load the CSV up front: the import path never loads it otherwise,
+    // so the ColumnHeaders combo boxes would still be empty when the restore below runs.
+    if(!fileName.isEmpty())
+    {
+        // Point the asset widget at the CSV (sets the member path and the line-edit text).
+        this->setPathToComponentFile(fileName);
+        // Parse it synchronously; loadAssetData emits headingValuesChanged, which fills the combos.
+        this->loadAssetData(false);
+    }
+
+    // Restore the saved LatBegin/LonBegin/LatEnd/LonEnd selections into the now-populated combos.
     return locationWidget->inputFromJSON(rvObject);
 }
 

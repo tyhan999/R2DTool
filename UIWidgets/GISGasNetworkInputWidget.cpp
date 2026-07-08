@@ -67,7 +67,7 @@ GISGasNetworkInputWidget::GISGasNetworkInputWidget(QWidget *parent, Visualizatio
     connect(thePipelinesWidget,&GISAssetInputWidget::doneLoadingComponents,this,&GISGasNetworkInputWidget::handleAssetsLoaded);
 
     QVBoxLayout* mainLayout = new QVBoxLayout(this);
-    mainLayout->setMargin(0);
+    mainLayout->setContentsMargins(0,0,0,0);
 
     mainLayout->addWidget(thePipelinesWidget);
 

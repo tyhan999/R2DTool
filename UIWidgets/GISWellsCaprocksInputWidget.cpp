@@ -71,7 +71,7 @@ GISWellsCaprocksInputWidget::GISWellsCaprocksInputWidget(QWidget *parent, Visual
     connect(theWellsWidget,&GISAssetInputWidget::doneLoadingComponents,this,&GISWellsCaprocksInputWidget::handleAssetsLoaded);
 
     QVBoxLayout* mainLayout = new QVBoxLayout(this);
-    mainLayout->setMargin(0);
+    mainLayout->setContentsMargins(0,0,0,0);
 
     mainLayout->addWidget(theWellsWidget);
 
