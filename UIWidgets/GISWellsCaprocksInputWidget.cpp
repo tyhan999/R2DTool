@@ -206,6 +206,11 @@ bool GISWellsCaprocksInputWidget::outputToJSON(QJsonObject &rvObject)
 
     rvObject.insert("PathToCaprockShapefile",pathCaprockShp);
 
+    // Mirror the raw wells_caprocks examples: point tables use LAT/LON
+    QJsonObject siteLocParams;
+    siteLocParams.insert("Lat","LAT");
+    siteLocParams.insert("Lon","LON");
+    rvObject.insert("SiteLocationParams", siteLocParams);
 
     // rest to outputs
     return theWellsWidget->outputToJSON(rvObject);

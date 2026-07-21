@@ -93,7 +93,16 @@ bool GISAboveGroundGasComponentInputWidget::copyFiles(QString &destName)
 
 bool GISAboveGroundGasComponentInputWidget::outputToJSON(QJsonObject &rvObject)
 {
-    return theAboveGroundWidget->outputToJSON(rvObject);
+    if(!theAboveGroundWidget->outputToJSON(rvObject))
+        return false;
+
+    // Mirror examples/above_ground/shakemap_gis_input: processed point tables use LAT/LON
+    QJsonObject siteLocParams;
+    siteLocParams.insert("Lat","LAT");
+    siteLocParams.insert("Lon","LON");
+    rvObject.insert("SiteLocationParams", siteLocParams);
+
+    return true;
 }
 
 

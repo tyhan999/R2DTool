@@ -155,17 +155,12 @@ bool GISAssetInputWidget::outputToJSON(QJsonObject &rvObject)
         return false;
     }
 
-    auto assetFileName = appData["assetGISFile"].toString();
-
-    auto assetFilePath = appData["pathToSource"].toString();
-
-    QDir dirInfo(assetFilePath);
-    auto assetDirName = dirInfo.dirName();
-    auto pathToFile = assetDirName + QDir::separator() + assetFileName;
-
-    //    auto pathToFile = assetFilePath + QDir::separator() + assetFileName;
-
-    //    auto pathToFile = assetFileName;
+    // OpenSRA: PipelineNetworkWidget::copyFiles() is a no-op (nothing is staged in the
+    // run's Input dir), so mirror the CSV convention (LineAssetInputWidget::outputToJSON)
+    // and emit the ABSOLUTE path of the loaded GIS source. The backend accepts absolute
+    // paths (check_and_get_abspath, src/util.py) and resolves either a .shp/.gpkg file
+    // or a folder containing one plus its sidecars (get_shp_file_from_dir).
+    auto pathToFile = QFileInfo(componentFileLineEdit->text()).absoluteFilePath();
 
     rvObject.insert("SiteDataFile", pathToFile);
 
@@ -491,7 +486,11 @@ bool GISAssetInputWidget::outputAppDataToJSON(QJsonObject &jsonObject)
 
     if (appData["inputIsGIS"].toBool())
     {
-        appData["assetGISFile"] = appData["assetSourceFile"];
+        // value() is const (no insertion): the old form inserted the LHS key, which
+        // sorts immediately before "assetSourceFile", after taking the RHS ref — both
+        // refs then aliased the new Null slot and QJsonValueRef::operator= no-op'd
+        // (self-assignment), leaving assetGISFile Null
+        appData["assetGISFile"] = appData.value("assetSourceFile");
     }
     else
     {
