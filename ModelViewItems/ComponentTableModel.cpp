@@ -163,7 +163,12 @@ QVariant ComponentTableModel::item(const int row, const int col) const
     if(col>= numCols || row>= numRows || row < 0 || col < 0)
         return QVariant();
 
-    return tableData[row][col];
+    // Rows can be ragged (e.g., blank/short lines in an imported CSV) - never index past the actual row size
+    const auto& rowData = tableData[row];
+    if(col >= rowData.size())
+        return QVariant();
+
+    return rowData[col];
 }
 
 

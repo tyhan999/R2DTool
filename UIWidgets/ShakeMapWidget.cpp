@@ -761,7 +761,9 @@ bool ShakeMapWidget::inputFromJSON(QJsonObject &jsonObject)
         {
             QString errMsg = "The directory "+ pathToShakeMapDirectory+" does not exist check your directory and try again.";
             errorMessage(errMsg);
-            return -1;
+            // bool function: 'return -1' converted to true and reported the failed
+            // restore as success, letting the load continue with a dangling path
+            return false;
         }
         else
         {
@@ -771,6 +773,7 @@ bool ShakeMapWidget::inputFromJSON(QJsonObject &jsonObject)
 
     }
 
+    inputDirInfo.setFile(pathToShakeMapDirectory); // refresh: 768 may have redirected to the app-dir fallback
     pathToShakeMapDirectory = inputDirInfo.absoluteFilePath();
     shakeMapDirectoryLineEdit->setText(pathToShakeMapDirectory);
 

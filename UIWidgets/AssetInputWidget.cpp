@@ -826,7 +826,20 @@ bool AssetInputWidget::inputAppDataFromJSON(QJsonObject &jsonObject)
 void AssetInputWidget::setFilterString(const QString& filter)
 {
     selectComponentsLineEdit->setText(filter);
-    selectComponentsLineEdit->selectComponents();
+    // The filter comes from the saved project file (setText bypasses the validator); an
+    // exception escaping the project-load slot chain would terminate the app under Qt6
+    try
+    {
+        selectComponentsLineEdit->selectComponents();
+    }
+    catch (const QString& msg)
+    {
+        this->errorMessage(msg);
+    }
+    catch (const std::exception& e)
+    {
+        this->errorMessage(QString("Error parsing the asset filter: ") + e.what());
+    }
 }
 
 
