@@ -101,10 +101,14 @@ TreeItem* CustomListWidget::addItem(const QJsonObject& obj, TreeItem* parent)
     auto weight = obj.value("ModelWeight").toDouble();
 
 #ifdef OpenSRA
-    auto aleVal = obj.value("Aleatory").toString();
+    // user-specified values are stored as JSON doubles; toString() on a double
+    // returns an empty string and would mislabel them as "Preferred"
+    auto aleJson = obj.value("Aleatory");
+    auto aleVal = aleJson.isDouble() ? QString::number(aleJson.toDouble()) : aleJson.toString();
     if (aleVal.length()==0)
         aleVal = "Preferred";
-    auto epiVal = obj.value("Epistemic").toString();
+    auto epiJson = obj.value("Epistemic");
+    auto epiVal = epiJson.isDouble() ? QString::number(epiJson.toDouble()) : epiJson.toString();
     if (epiVal.length()==0)
         epiVal = "Preferred";
     QString newItemText = item
