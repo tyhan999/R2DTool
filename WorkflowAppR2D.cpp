@@ -81,6 +81,8 @@ UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 #include <QDebug>
 #include <QDir>
 #include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QHostInfo>
 #include <QJsonArray>
@@ -215,6 +217,7 @@ void WorkflowAppR2D::initialize(void)
 
     // Set the path to the input file
     resultsMenu->addAction("&Load Results", this, &WorkflowAppR2D::loadResults);
+    resultsMenu->addAction("Load &OpenSRA Gas Network Results...", this, &WorkflowAppR2D::loadOpenSRAResults);
     menuBar->insertMenu(menuAfter, resultsMenu);
 
     // Create the various widgets
@@ -253,7 +256,15 @@ void WorkflowAppR2D::initialize(void)
     theLocalEvent = new SimCenterAppEventSelection(QString("Events"), QString("Events"),this);
     SimCenterAppWidget *simcenterEvent = new SimCenterEventRegional();
     theLocalEvent->addComponent(QString("SimCenterEvent"), QString("SimCenterEvent"), simcenterEvent);
-    
+
+    // theLocalEvent is a headless holder: it supplies Applications["Events"] to the saved JSON but
+    // is never added to a layout. As a parented-but-unmanaged child it would otherwise be shown
+    // with its parent at the default 100x30 geometry, and the top few pixels of its combo box
+    // ("SimCenterEvent") bleed out above the component-selection column.
+    // setVisible(false), not hide(): MultiComponentR2D declares hide(QString), which name-hides
+    // QWidget::hide() for the sibling widgets that share this idiom.
+    theLocalEvent->setVisible(false);
+
     theDamageAndLossWidget = new DLWidget(this, theVisualizationWidget);
     theSystemPerformanceWidget = new SystemPerformanceWidget(this);
     
@@ -1074,6 +1085,52 @@ void WorkflowAppR2D::loadResults(void)
         resultsDialog= new LoadResultsDialog(this);
 
     resultsDialog->show();
+}
+
+
+void WorkflowAppR2D::loadOpenSRAResults(void)
+{
+    const QString selectedFolder = QFileDialog::getExistingDirectory(
+        this,
+        tr("Select OpenSRA Analysis or Results Folder"),
+        QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
+
+    if (selectedFolder.isEmpty())
+        return;
+
+    QString resultsDirectory = selectedFolder;
+    QString resultsFile = QDir(resultsDirectory).filePath("analysis_summary.gpkg");
+
+    // Accept either the OpenSRA analysis folder or its Results subfolder.
+    if (!QFileInfo::exists(resultsFile))
+    {
+        resultsDirectory = QDir(selectedFolder).filePath("Results");
+        resultsFile = QDir(resultsDirectory).filePath("analysis_summary.gpkg");
+    }
+
+    if (!QFileInfo::exists(resultsFile))
+    {
+        this->errorMessage(
+            "The selected folder does not contain Results/analysis_summary.gpkg "
+            "or analysis_summary.gpkg directly.");
+        return;
+    }
+
+    this->statusMessage("Importing OpenSRA gas network results");
+    QApplication::processEvents();
+
+    const int result = theResultsWidget->processOpenSRAResults(resultsDirectory);
+    if (result != 0)
+    {
+        this->errorMessage("OpenSRA result import failed. Check the selected analysis folder and SetupConfig.json.");
+        return;
+    }
+
+    theComponentSelection->displayComponent("VIZ");
+    this->statusMessage("OpenSRA gas network results imported");
+    this->infoMessage(
+        "OpenSRA gas network results are loaded in VIZ. "
+        "Use the RES panel to choose the result metric displayed on the map.");
 }
 
 int

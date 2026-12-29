@@ -113,6 +113,7 @@ signals:
 public slots:  
     void clear(void);
     void loadResults(void);
+    void loadOpenSRAResults(void);
     void setUpForApplicationRun(QString &, QString &);
     void processResults(QString &dirResults);
     int loadFile(QString &filename);

@@ -8,10 +8,39 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QScreen>
 #include <QStandardPaths>
 #include <QDebug>
+
+
+#ifndef OpenSRA
+namespace
+{
+QString findR2DInputFile(const QString& resultsPath)
+{
+    if (resultsPath.isEmpty())
+        return QString();
+
+    const QDir resultsDir(resultsPath);
+    const QStringList candidates = {
+        resultsDir.filePath("input.json"),
+        QDir(resultsDir.absolutePath() + QDir::separator() + "..").absoluteFilePath("input.json"),
+        QDir(resultsDir.absolutePath() + QDir::separator() + "..").absoluteFilePath("Input/input.json")
+    };
+
+    for (const QString& candidate : candidates)
+    {
+        const QFileInfo inputInfo(candidate);
+        if (inputInfo.exists() && inputInfo.isFile())
+            return inputInfo.canonicalFilePath();
+    }
+
+    return QString();
+}
+}
+#endif
 
 LoadResultsDialog::LoadResultsDialog(WorkflowAppWidget* parent) : QDialog(parent), workflowWidget(parent)
 {
@@ -120,7 +149,21 @@ void LoadResultsDialog::handleGetPathToResultsFolder(void)
         QDir resultsDir(existingResultsDir);
 
         if(resultsDir.exists())
+        {
             resultsFolderLineEdit->setText(existingResultsDir);
+
+            // Most portable R2D examples keep input.json beside the Results
+            // directory. Fill it automatically while preserving an explicit
+            // user selection for other directory layouts.
+            #ifndef OpenSRA
+            if (inputFileLineEdit->text().isEmpty())
+            {
+                const QString inferredInput = findR2DInputFile(existingResultsDir);
+                if (!inferredInput.isEmpty())
+                    inputFileLineEdit->setText(inferredInput);
+            }
+            #endif
+        }
     }
 
 }
@@ -151,9 +194,18 @@ void LoadResultsDialog::handleLoadResults(void)
     auto filePath = inputFileLineEdit->text();
     auto resultsPath = resultsFolderLineEdit->text();
 
+    if (filePath.isEmpty())
+    {
+        filePath = findR2DInputFile(resultsPath);
+        if (!filePath.isEmpty())
+            inputFileLineEdit->setText(filePath);
+    }
+
     if(filePath.isEmpty())
     {
-        statusDialog->appendText("Please select an input file before loading the results");
+        statusDialog->appendText(
+            "Please select the matching R2D input JSON before loading the results. "
+            "If Results is beside input.json, R2D can fill it automatically when the Results folder is selected.");
         return;
     }
 

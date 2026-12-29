@@ -43,6 +43,7 @@ UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 #include "GeneralInformationWidget.h"
 #include "PelicunPostProcessor.h"
 #include "CBCitiesPostProcessor.h"
+#include "OpenSRAResultsPostProcessor.h"
 #include "ResultsWidget.h"
 #include "SimCenterPreferences.h"
 #include <WorkflowAppR2D.h>
@@ -130,6 +131,8 @@ ResultsWidget::ResultsWidget(QWidget *parent, VisualizationWidget* visWidget) : 
     theCBCitiesPostProcessor = std::make_unique<CBCitiesPostProcessor>(parent,theVisualizationWidget);
 
     resTabWidget = new QTabWidget();
+
+    theOpenSRAResultsPostProcessor = new OpenSRAResultsPostProcessor(resTabWidget, theVisualizationWidget);
 
     mainStackedWidget->addWidget(resTabWidget);
 
@@ -396,39 +399,11 @@ int ResultsWidget::processResults(QString resultsDirectory)
 	
         QJsonArray featuresArray;
         for (const auto& obj : features) {
-            QJsonObject feature = obj;
-            QJsonObject geometry = feature["geometry"].toObject();
-            QString geomType = geometry["type"].toString();
-            QJsonArray coords = geometry["coordinates"].toArray();
-            QJsonArray multiPointCoords;
-
-            if (geomType == "Point") {
-                multiPointCoords.append(coords);
-            } else if (geomType == "MultiPoint") {
-                multiPointCoords = coords;
-            } else if (geomType == "LineString") {
-                multiPointCoords = coords;
-            } else if (geomType == "MultiLineString") {
-                for (const QJsonValue& line : coords)
-                    for (const QJsonValue& pt : line.toArray())
-                        multiPointCoords.append(pt);
-            } else if (geomType == "Polygon") {
-                if (!coords.isEmpty())
-                    multiPointCoords = coords[0].toArray();
-            } else if (geomType == "MultiPolygon") {
-                for (const QJsonValue& poly : coords) {
-                    QJsonArray rings = poly.toArray();
-                    if (!rings.isEmpty())
-                        for (const QJsonValue& pt : rings[0].toArray())
-                            multiPointCoords.append(pt);
-                }
-            }
-
-            QJsonObject newGeometry;
-            newGeometry["type"] = "MultiPoint";
-            newGeometry["coordinates"] = multiPointCoords;
-            feature["geometry"] = newGeometry;
-            featuresArray.append(feature);
+            // Each output layer is already split by asset subtype, so its
+            // geometries are homogeneous. Preserve the source geometry:
+            // converting LineStrings and Polygons to MultiPoints makes roads,
+            // pipelines, and area assets render as disconnected markers.
+            featuresArray.append(obj);
         }
 
         QJsonObject assetDictionary;
@@ -659,6 +634,56 @@ int ResultsWidget::processResults(QString resultsDirectory)
 }
 
 
+int ResultsWidget::processOpenSRAResults(const QString& resultsDirectory)
+{
+    // OpenSRA results use analysis_summary.gpkg rather than R2D_results.geojson.
+    // Replace only a prior OpenSRA import. R2D result tabs and map layers must
+    // remain intact so building, transportation, and gas results can coexist.
+    const QString layerGroupName("OpenSRA Gas Network Results");
+    const int existingTab = resTabWidget->indexOf(theOpenSRAResultsPostProcessor);
+    if (existingTab >= 0)
+        resTabWidget->removeTab(existingTab);
+
+    theOpenSRAResultsPostProcessor->clear();
+    if (theVisualizationWidget->getLayerGroup(layerGroupName))
+        theVisualizationWidget->removeLayerGroup(layerGroupName);
+
+    int result = -1;
+    try
+    {
+        result = theOpenSRAResultsPostProcessor->importResults(resultsDirectory);
+    }
+    catch (const QString& msg)
+    {
+        this->errorMessage(msg);
+        theOpenSRAResultsPostProcessor->clear();
+        if (theVisualizationWidget->getLayerGroup(layerGroupName))
+            theVisualizationWidget->removeLayerGroup(layerGroupName);
+        return -1;
+    }
+    catch (const std::exception& error)
+    {
+        this->errorMessage(QString("Error importing OpenSRA results: ") + error.what());
+        theOpenSRAResultsPostProcessor->clear();
+        if (theVisualizationWidget->getLayerGroup(layerGroupName))
+            theVisualizationWidget->removeLayerGroup(layerGroupName);
+        return -1;
+    }
+
+    if (result != 0)
+    {
+        theOpenSRAResultsPostProcessor->clear();
+        if (theVisualizationWidget->getLayerGroup(layerGroupName))
+            theVisualizationWidget->removeLayerGroup(layerGroupName);
+        return result;
+    }
+
+    resTabWidget->addTab(theOpenSRAResultsPostProcessor, "OpenSRA Gas Network");
+    this->resultsShow(true);
+    return 0;
+}
+
+
 int ResultsWidget::printToPDF(void)
 {
     auto outputFileName = exportPathLineEdit->text();
@@ -767,6 +792,11 @@ void ResultsWidget::clear(void)
 
     thePelicunPostProcessor->clear();
     theCBCitiesPostProcessor->clear();
+    theOpenSRAResultsPostProcessor->clear();
+
+    auto openSRAResultLyr = theVisualizationWidget->getLayerGroup("OpenSRA Gas Network Results");
+    if (openSRAResultLyr)
+        theVisualizationWidget->removeLayerGroup("OpenSRA Gas Network Results");
     int tabCount = resTabWidget->count();
     for (int ind = 0; ind < tabCount; ind++){
         SC_ResultsWidget* tab = dynamic_cast<SC_ResultsWidget*>(resTabWidget->widget(ind));

@@ -46,6 +46,7 @@ class AssetInputDelegate;
 class PelicunPostProcessor;
 class VisualizationWidget;
 class CBCitiesPostProcessor;
+class OpenSRAResultsPostProcessor;
 
 
 class QTabWidget;
@@ -68,6 +69,7 @@ public:
     virtual bool inputFromJSON(QJsonObject &rvObject);
 
     virtual int processResults(QString resultsDir);
+    int processOpenSRAResults(const QString& resultsDir);
 
     void clear(void);
 
@@ -107,6 +109,7 @@ private:
 
     std::unique_ptr<PelicunPostProcessor> thePelicunPostProcessor;
     std::unique_ptr<CBCitiesPostProcessor> theCBCitiesPostProcessor;
+    OpenSRAResultsPostProcessor* theOpenSRAResultsPostProcessor = nullptr;
 
 };
 

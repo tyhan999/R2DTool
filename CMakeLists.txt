@@ -145,6 +145,30 @@ include(${CMAKE_CURRENT_LIST_DIR}/../SimCenterCommon/Workflow/Workflow.cmake)
 simcenter_add_workflow(${TARGET_NAME})
 
 
+# minizip/ZipUtils (SimCenterCommon) must compile against the STATIC zlib.h that ZLIB::ZLIB
+# provides. SimCenterQGIS puts the QGIS vcpkg include dir on the path, and its zlib.h declares
+# every entry point __declspec(dllimport), so these sources emit __imp_* references that the
+# static zlib cannot satisfy. Linking the vcpkg import library instead is not an option: its
+# thunks collide with the static zlib that libcurl pulls in (LNK2005 on inflate*).
+#
+# A target-level BEFORE include does not help: imported targets (Conan, Qt) contribute their
+# include dirs as /external:I, which MSVC searches only AFTER every /I, so the vcpkg zlib.h wins
+# regardless of order. A per-source INCLUDE_DIRECTORIES is emitted ahead of the target-level list
+# for just these files, which is what makes it win.
+set(_r2d_zlib_inc "${ZLIB_INCLUDE_DIRS}")
+if(NOT _r2d_zlib_inc)
+  get_target_property(_r2d_zlib_inc ZLIB::ZLIB INTERFACE_INCLUDE_DIRECTORIES)
+endif()
+if(_r2d_zlib_inc)
+  set_source_files_properties(
+    "${PATH_TO_COMMON}/Common/ZipUtils/zip.c"
+    "${PATH_TO_COMMON}/Common/ZipUtils/unzip.c"
+    "${PATH_TO_COMMON}/Common/ZipUtils/ioapi.c"
+    "${PATH_TO_COMMON}/Common/ZipUtils/ZipUtils.cpp"
+    PROPERTIES INCLUDE_DIRECTORIES "${_r2d_zlib_inc}")
+endif()
+message(STATUS "R2D: minizip static zlib include = ${_r2d_zlib_inc}")
+
 target_include_directories(${TARGET_NAME} PRIVATE
   ${QCA_INCLUDE_DIR}
   ${QSCINTILLA_INCLUDE_DIR}

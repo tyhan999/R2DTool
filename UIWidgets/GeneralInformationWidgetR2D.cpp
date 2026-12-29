@@ -117,7 +117,7 @@ bool GeneralInformationWidgetR2D::outputToJSON(QJsonObject &jsonObj)
     QJsonObject assetsObj;
     assetsObj.insert("buildings", buildingsCheckBox->isChecked());
     assetsObj.insert("soil", soilCheckBox->isChecked());
-    // assetsObj.insert("gas", gasCheckBox->isChecked());
+    assetsObj.insert("gas", gasCheckBox->isChecked());
     assetsObj.insert("water", waterCheckBox->isChecked());
     assetsObj.insert("power", powerCheckBox->isChecked());
     // assetsObj.insert("waste", sewerCheckBox->isChecked());
@@ -236,7 +236,7 @@ QGridLayout* GeneralInformationWidgetR2D::getInfoLayout(void)
     transportationCheckBox->setCheckable(true);
     
     soilCheckBox->setEnabled(false);
-    gasCheckBox->setEnabled(false);
+    gasCheckBox->setEnabled(true);
     waterCheckBox->setEnabled(true);
     powerCheckBox->setEnabled(true);
     sewerCheckBox->setEnabled(false);
@@ -270,7 +270,7 @@ QGridLayout* GeneralInformationWidgetR2D::getInfoLayout(void)
     QVBoxLayout* assetLayout = new QVBoxLayout(assetGroupBox);
     assetLayout->addWidget(buildingsCheckBox);
     //assetLayout->addWidget(soilCheckBox);
-    //assetLayout->addWidget(gasCheckBox);
+    assetLayout->addWidget(gasCheckBox);
     assetLayout->addWidget(waterCheckBox);
     assetLayout->addWidget(powerCheckBox);
     //assetLayout->addWidget(sewerCheckBox);
