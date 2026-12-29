@@ -4,6 +4,8 @@
 
 [![Run R2D tests](https://github.com/NHERI-SimCenter/R2DTool/actions/workflows/nightly_build.yml/badge.svg)](https://github.com/NHERI-SimCenter/R2DTool/actions/workflows/nightly_build.yml)
 
+> **OpenSRA users:** this is a fork of [NHERI-SimCenter/R2DTool](https://github.com/NHERI-SimCenter/R2DTool). The `qt6-fixes` branch is the version required to build the user interface of OpenSRA, Version 2.0.0 (November 2026). OpenSRA compiles shared source files from this repository, so you do not need to build R2D itself. For build instructions, see [OpenSRA - User-Interface](https://github.com/tyhan999/OpenSRAFrontEnd/tree/qt6-qgis4-migration). The text below is the original R2D description.
+
 This open-source research application provides an application
 researchers can use to predict regional damage and loss estimates
 for a region subjected to a natural hazard.
